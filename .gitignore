@@ -1,0 +1,9 @@
+# Sessões do navegador, cookies e diagnósticos locais
+.dados/
+
+# Cache e testes de compilação
+Codigo/.compilacao/
+
+# Executáveis e instaladores vão para a página de versões do GitHub
+*.exe
+*.tmp

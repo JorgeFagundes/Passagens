@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Passagens · LATAM",
+  "description": "Pesquisa voos na LATAM e mostra as tarifas em reais ou milhas na sua sessão do navegador.",
+  "version": "0.1.0",
+  "permissions": ["scripting"],
+  "host_permissions": ["https://www.latamairlines.com/*"],
+  "background": {"service_worker": "abrir.js"},
+  "action": {"default_title": "Abrir Passagens"}
+}

@@ -1,0 +1,83 @@
+:root {
+  font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+  color: #173744;
+  background: #f0f5f5;
+  --teal: #006b60;
+  --border: #cddcde;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+main { max-width: 1120px; margin: auto; padding: 42px 24px; }
+header { margin-bottom: 22px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 2rem; letter-spacing: -0.03em; }
+header p, .status, #aeroporto-ajuda { color: #45636b; }
+form, article {
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px;
+}
+.campos {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
+}
+label { display: grid; gap: 5px; font-weight: 600; font-size: 0.9rem; }
+button, input, select { font: inherit; color: inherit; }
+input, select {
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid #9fb7ba;
+  border-radius: 7px;
+  background: #fff;
+  padding: 7px 9px;
+}
+input[list] { text-transform: uppercase; }
+button {
+  border: 1px solid #afc4c6;
+  border-radius: 7px;
+  background: #edf5f4;
+  font-weight: 600;
+  padding: 8px 13px;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: #dcece9; }
+button:disabled { opacity: 0.52; cursor: default; }
+button.principal { background: var(--teal); color: white; border-color: var(--teal); }
+button.principal:hover { background: #005c53; }
+button:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 3px solid #31a290;
+  outline-offset: 2px;
+}
+.acoes, .controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.acoes { margin-top: 18px; }
+#aeroporto-ajuda, .status { font-size: 0.9rem; }
+.erro { color: #a62c30; margin-top: 12px; }
+#resultados {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 375px), 1fr));
+}
+h2 { font-size: 1.18rem; margin-bottom: 6px; }
+.status { min-height: 2rem; padding-bottom: 8px; }
+.controles { justify-content: flex-start; margin-top: 10px; }
+.oferta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.oferta strong { color: var(--teal); }
+.trecho { margin-bottom: 8px; font-size: 0.95rem; }

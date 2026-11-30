@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Passagens · LATAM</title>
+  <link rel="stylesheet" href="painel.css">
+  <script type="module" src="painel.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Passagens</h1>
+      <p>Pesquise voos da LATAM na sua sessão do navegador.</p>
+    </header>
+    <form id="pesquisa">
+      <div class="campos">
+        <label>Origem <input name="origem" list="aeroportos" value="CGB" maxlength="3" pattern="[A-Za-z]{3}" required aria-describedby="aeroporto-ajuda"></label>
+        <label>Destino <input name="destino" list="aeroportos" value="GIG" maxlength="3" pattern="[A-Za-z]{3}" required aria-describedby="aeroporto-ajuda"></label>
+        <label>Ida <input name="ida" type="date" required></label>
+        <label>Volta <input name="volta" type="date"></label>
+        <label>Adultos <input name="adultos" type="number" min="1" max="9" value="1" required></label>
+        <label>Tarifa
+          <select name="modo">
+            <option value="ambas">Reais e milhas</option>
+            <option value="reais">Só em reais</option>
+            <option value="milhas">Só com milhas</option>
+          </select>
+        </label>
+      </div>
+      <datalist id="aeroportos">
+        <option value="CGB">Cuiabá</option>
+        <option value="GIG">Rio de Janeiro · Galeão</option>
+        <option value="SDU">Rio de Janeiro · Santos Dumont</option>
+        <option value="GRU">São Paulo · Guarulhos</option>
+        <option value="CGH">São Paulo · Congonhas</option>
+        <option value="BSB">Brasília</option>
+        <option value="CNF">Belo Horizonte · Confins</option>
+        <option value="SSA">Salvador</option>
+        <option value="REC">Recife</option>
+        <option value="FOR">Fortaleza</option>
+      </datalist>
+      <div class="acoes">
+        <p id="aeroporto-ajuda">Use o código de três letras do aeroporto. Deixe a volta em branco para pesquisar somente ida. Cabine econômica.</p>
+        <button class="principal" type="submit">Pesquisar passagens</button>
+      </div>
+      <p class="erro" id="erro" role="alert" hidden></p>
+    </form>
+    <section id="resultados" aria-label="Resultados da LATAM" hidden></section>
+  </main>
+  <template id="resultado">
+    <article>
+      <h2></h2>
+      <p class="status" role="status"></p>
+      <div class="ofertas"></div>
+      <div class="controles">
+        <button class="abrir-latam" type="button" disabled>Ver na LATAM</button>
+        <button class="ler" type="button" disabled>Ler novamente</button>
+      </div>
+    </article>
+  </template>
+</body>
+</html>
