@@ -122,6 +122,7 @@ internal sealed class TarifaTrecho
     private static readonly CultureInfo Brasil = CultureInfo.GetCultureInfo("pt-BR");
     internal decimal Reais;
     internal long Milhas;
+    internal long MilhasSemDesconto;
     internal string Partida;
     internal string Chegada;
     internal int DiasAteChegada;
@@ -154,6 +155,7 @@ internal sealed class ViagemCotada
     internal TarifaTrecho Ida;
     internal TarifaTrecho Volta;
     internal bool Estimada;
+    internal bool Azul;
     internal decimal? TotalGoogle;
     internal VooGoogle IdaGoogle;
     internal VooGoogle VoltaGoogle;

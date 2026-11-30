@@ -19,6 +19,8 @@ O programa usa o .NET Framework 4.8 e o Microsoft Edge WebView2. O instalador pr
 
 **Milhas · LATAM** usa a sessão da LATAM Pass. Clique em **Entrar na LATAM** para entrar na conta e em **Voltar à pesquisa** depois do login. O app reaproveita preços por dia para montar outras combinações. **Na LATAM** indica cotação lida em conjunto. **Estimativa** indica uma combinação montada a partir de cotações diferentes. **Reais · LATAM** continua disponível para buscar em dinheiro diretamente na companhia.
 
+**Pontos · Azul** consulta os preços em pontos pelo seu navegador padrão, porque o site da Azul recusa as consultas feitas pelo navegador integrado do app. Antes, instale a [extensão Passagens](#usar-pela-extensão-no-navegador) no Chrome ou no Edge definido como navegador padrão. Ao pesquisar, o navegador abre por um instante uma aba local, que a extensão fecha. As buscas da Azul são feitas uma de cada vez numa janela minimizada do navegador, que se fecha sozinha no fim, e os preços voltam para o app. Não feche essa janela durante a busca. O app reaproveita a mesma consulta quando a data e o trecho se repetem. A tabela mostra uma estimativa de ida e volta somando as ofertas em pontos integrais. Nos voos com **Desconto ao titular**, a tabela usa o preço com desconto, válido quando o titular da conta Azul Fidelidade está entre os viajantes. Passe o mouse sobre o preço para ver o valor cheio. Use **Ver na Azul** para conferir disponibilidade, taxas e o preço das duas datas juntas. O arquivo `.dados/azul_ultima_leitura.txt` guarda a última página lida da Azul para conferência.
+
 **Parar** interrompe o lote e preserva as cotações exibidas. No Google Voos, as requisições em andamento têm tempo limite de 18 segundos. Se o site exigir verificação de tráfego, o app encerra a busca em reais. Em períodos maiores, a cobertura e o tempo dependem do número de combinações e das respostas do site.
 
 O catálogo de aeroportos usa os [dados abertos do OurAirports](https://github.com/davidmegginson/ourairports-data). O arquivo `.dados/ultima_pesquisa.csv` registra a origem, o destino, as datas, a fonte e o estado das consultas. A LATAM Pass usa o Microsoft Edge WebView2 Runtime.
@@ -37,7 +39,7 @@ Se a LATAM restringir o acesso no aplicativo, clique em **Abrir buscas no navega
 1. Abra `chrome://extensions` no Chrome ou `edge://extensions` no Edge.
 2. Ative **Modo do desenvolvedor** e clique em **Carregar sem compactação** ou **Carregar descompactado**.
 3. Selecione a pasta `Extensao` deste projeto.
-4. Clique em **Passagens · LATAM** pelo menu de extensões do navegador.
+4. Clique em **Passagens** pelo menu de extensões do navegador para abrir o painel da LATAM. A consulta de pontos da Azul pelo app usa a mesma extensão. Se ela já estava instalada, clique em **Recarregar** na página de extensões.
 
 ### Pesquisar pela extensão
 

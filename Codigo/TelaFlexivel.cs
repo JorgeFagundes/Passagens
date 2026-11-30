@@ -46,6 +46,8 @@ internal sealed class TelaFlexivel : Form
     private readonly bool testeSite;
     private CancellationTokenSource operacao;
     private Pesquisa googleParaAbrir;
+    private Pesquisa azulParaAbrir;
+    private const int ModalidadeAzul = 5;
     private const int LimiteConsultasGoogle = 3;
     private readonly NavegadorGoogle[] navegadoresGoogle = new NavegadorGoogle[LimiteConsultasGoogle];
     private string colunaDeOrdenacao;
@@ -92,7 +94,7 @@ internal sealed class TelaFlexivel : Form
         };
         modo.Items.AddRange(new object[] {
             "Reais · Google Voos", "Milhas · LATAM", "Google Voos + milhas",
-            "Reais · LATAM", "LATAM · reais + milhas"
+            "Reais · LATAM", "LATAM · reais + milhas", "Pontos · Azul"
         });
         modo.SelectedIndex = 0;
         escalas.Items.AddRange(new object[] { "Qualquer número", "Direto", "Até 1 parada", "Até 2 paradas" });
@@ -103,6 +105,7 @@ internal sealed class TelaFlexivel : Form
         modo.SelectedIndexChanged += (s, e) => {
             entrar.Visible = modo.SelectedIndex == 1 || modo.SelectedIndex == 2 || modo.SelectedIndex == 4;
             AtualizarFiltroEscalas();
+            if (operacao == null) AtualizarBotaoCotacao();
         };
         entrar.Visible = false;
         buscar.Click += async (s, e) => await Pesquisar();
@@ -358,7 +361,8 @@ internal sealed class TelaFlexivel : Form
         int modalidade = modo.SelectedIndex;
         bool usarGoogle = modalidade == 0 || modalidade == 2;
         bool usarMilhas = modalidade == 1 || modalidade == 2 || modalidade == 4;
-        bool usarReais = modalidade != 1;
+        bool usarAzul = modalidade == ModalidadeAzul;
+        bool usarReais = modalidade != 1 && !usarAzul;
         int duracao = (int)dias.Value;
         int? maximoEscalas = usarGoogle && escalas.SelectedIndex > 0 ? (int?)(escalas.SelectedIndex - 1) : null;
         var pares = (from a in de.Siglas from b in para.Siglas from p in periodos
@@ -366,6 +370,8 @@ internal sealed class TelaFlexivel : Form
                          Adultos = (int)adultos.Value, MaximoEscalas = maximoEscalas }).ToList();
         var paresGoogle = usarGoogle ? pares.OrderBy(p => Math.Abs(p.Dias - duracao)).ThenBy(p => p.Ida).ToList() : null;
         googleParaAbrir = usarGoogle ? paresGoogle[0] : null;
+        var paresAzul = usarAzul ? pares.OrderBy(p => Math.Abs(p.Dias - duracao)).ThenBy(p => p.Ida).ToList() : null;
+        azulParaAbrir = usarAzul ? paresAzul[0] : null;
         int total = 0;
         DefinirOrdenacao(null, SortOrder.None);
         tabela.Rows.Clear();
@@ -386,11 +392,12 @@ internal sealed class TelaFlexivel : Form
             if (usarReais) tarefas.Add(usarGoogle ? ExecutarGoogle(paresGoogle, operacao.Token) :
                 ExecutarModalidade(pares, false, duracao, operacao.Token));
             if (usarMilhas) tarefas.Add(ExecutarModalidade(pares, true, duracao, operacao.Token));
+            if (usarAzul) tarefas.Add(ExecutarAzul(paresAzul, operacao.Token));
             total = (await Task.WhenAll(tarefas)).Sum();
         }
         finally
         {
-            int modalidades = (usarReais ? 1 : 0) + (usarMilhas ? 1 : 0);
+            int modalidades = (usarReais ? 1 : 0) + (usarMilhas ? 1 : 0) + (usarAzul ? 1 : 0);
             situacao.Text = usarGoogle && !usarMilhas ? "" :
                 total + " de " + (pares.Count * modalidades) + " pares com resposta. Até " +
                 limiteResultados.Value + " opções por modalidade.";
@@ -653,6 +660,145 @@ internal sealed class TelaFlexivel : Form
         }
     }
 
+
+    private async Task<int> ExecutarAzul(List<Pesquisa> pares, CancellationToken cancelar)
+    {
+        var andamento = andamentos[0];
+        andamento.Visible = andamento.Barra.Visible = true;
+        andamento.Barra.Style = ProgressBarStyle.Continuous;
+        andamento.Barra.Minimum = andamento.Barra.Value = 0;
+        andamento.Barra.Maximum = pares.Count;
+
+        var trechos = new Dictionary<Tuple<string, string, DateTime, int>, RespostaAzul>();
+        var cotadas = new List<ViagemCotada>();
+        int comResposta = 0, falhasSeguidas = 0;
+        string aviso = "";
+        // A Azul bloqueia o navegador embutido; a extensão consulta pelo navegador padrão.
+        var consulta = new ConsultaAzul(pasta);
+        andamento.Mensagem.Text = "Azul · Abrindo a consulta no navegador padrão…";
+        try { Process.Start(new ProcessStartInfo(consulta.EnderecoInicial) { UseShellExecute = true }); }
+        catch (Exception)
+        {
+            consulta.Dispose();
+            andamento.Barra.Visible = false;
+            andamento.Mensagem.Text = "Azul · Não foi possível abrir o navegador padrão.";
+            return 0;
+        }
+        VoltarAoAppQuandoAssumir(consulta.Contato);
+        Func<Pesquisa, bool, Task<RespostaAzul>> cotar = async (par, ida) =>
+        {
+            var trecho = ida ? new Pesquisa {
+                Origem = par.Origem, Destino = par.Destino, Ida = par.Ida, Adultos = par.Adultos
+            } : new Pesquisa {
+                Origem = par.Destino, Destino = par.Origem, Ida = par.Volta.Value, Adultos = par.Adultos
+            };
+            var chave = Tuple.Create(trecho.Origem, trecho.Destino, trecho.Ida, trecho.Adultos);
+            RespostaAzul cotacao;
+            if (trechos.TryGetValue(chave, out cotacao)) return cotacao;
+
+            string fase = ida ? "Ida" : "Volta";
+            andamento.Mensagem.Text = "Azul · Consultando " + trecho.Origem + " → " + trecho.Destino + " em " +
+                trecho.Ida.ToString("dd/MM", Brasil) + " · " + cotadas.Count + " pares com pontos";
+            cotacao = await consulta.Buscar(trecho, cancelar);
+            trechos.Add(chave, cotacao);
+            Registrar(par, "Pontos Azul", fase, 1, cotacao.Estado, cotacao.Http);
+            switch (cotacao.Estado)
+            {
+                case "acesso":
+                    aviso = "A Azul pediu verificação de acesso. Use Ver na Azul para conferir no navegador.";
+                    break;
+                case "filtros-divergentes":
+                    aviso = "A página da Azul mudou os filtros da consulta.";
+                    break;
+                case "extensao-ausente":
+                    aviso = "A extensão Passagens não respondeu no navegador padrão. Instale ou recarregue a extensão " +
+                        "pela pasta Extensao (veja o LEIA-ME) e pesquise de novo.";
+                    break;
+                case "extensao-parou":
+                    aviso = "A extensão Passagens parou de responder. Pesquise de novo.";
+                    break;
+                case "aba-fechada":
+                    aviso = "A janela da consulta da Azul foi fechada no navegador.";
+                    break;
+                case "erro-site":
+                case "tempo-esgotado":
+                case "sem-tarifa-legivel":
+                    if (++falhasSeguidas >= 2)
+                        aviso = "A Azul não disponibilizou preços legíveis em duas consultas seguidas.";
+                    break;
+                default:
+                    falhasSeguidas = 0;
+                    break;
+            }
+            return cotacao;
+        };
+
+        try
+        {
+            foreach (var par in pares)
+            {
+                cancelar.ThrowIfCancellationRequested();
+                var ida = await cotar(par, true);
+                if (aviso.Length > 0) break;
+                if (ida.Estado == "sem-voos") comResposta++;
+                if (ida.Tarifa != null)
+                {
+                    var volta = await cotar(par, false);
+                    if (aviso.Length > 0) break;
+                    if (volta.Estado == "sem-voos") comResposta++;
+                    if (volta.Tarifa != null)
+                    {
+                        var chegada = par.Ida.AddDays(ida.Tarifa.DiasAteChegada)
+                            .Add(TimeSpan.ParseExact(ida.Tarifa.Chegada, @"hh\:mm", Brasil));
+                        var partida = par.Volta.Value.Add(TimeSpan.ParseExact(volta.Tarifa.Partida, @"hh\:mm", Brasil));
+                        comResposta++;
+                        if (chegada < partida)
+                        {
+                            cotadas.Add(new ViagemCotada {
+                                Pesquisa = par, Ida = ida.Tarifa, Volta = volta.Tarifa,
+                                Milhas = true, Estimada = true, Azul = true
+                            });
+                            MostrarMelhores(cotadas, true);
+                        }
+                    }
+                }
+                andamento.Barra.Value++;
+            }
+        }
+        catch (OperationCanceledException) { aviso = "Busca interrompida."; }
+        finally
+        {
+            andamento.Barra.Visible = false;
+            consulta.Concluir();
+        }
+
+        andamento.Mensagem.Text = "Azul · " + cotadas.Count + " de " + pares.Count +
+            " pares com preços em pontos. " + aviso;
+        if (cotadas.Count == 0 && aviso.Length == 0)
+            andamento.Mensagem.Text += "Confira a disponibilidade em Ver na Azul.";
+        return comResposta;
+    }
+
+    // O navegador vem para a frente ao abrir a página local; quando a extensão assume
+    // a consulta (numa janela minimizada), o app volta a ficar visível.
+    private async void VoltarAoAppQuandoAssumir(Task contato)
+    {
+        try
+        {
+            await contato;
+            // Deixa o navegador terminar de fechar a aba local antes de voltar.
+            await Task.Delay(400);
+        }
+        catch (OperationCanceledException) { return; }
+        if (IsDisposed || !Visible) return;
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+        // O Windows não deixa o app tomar o foco do navegador; ficar por cima por um instante
+        // traz a janela para a frente mesmo assim.
+        TopMost = true;
+        TopMost = false;
+        Activate();
+    }
+
     private async Task<int> ExecutarModalidade(List<Pesquisa> pares, bool milhas, int duracao, CancellationToken cancelar)
     {
         int canal = milhas ? 1 : 0;
@@ -913,6 +1059,11 @@ internal sealed class TelaFlexivel : Form
         }
     }
 
+    private static string FormatarPontos(long pontos)
+    {
+        return pontos.ToString("N0", Brasil) + " pontos";
+    }
+
     private void Mostrar(ViagemCotada viagem)
     {
         var busca = viagem.Pesquisa;
@@ -921,18 +1072,36 @@ internal sealed class TelaFlexivel : Form
             vooGoogle ? DescreverVoo(busca.Ida, viagem.IdaGoogle) : DataComHora(busca.Ida, viagem.Ida.Partida),
             vooGoogle ? DescreverVoltaGoogle(viagem) : DataComHora(busca.Volta.Value, viagem.Volta.Partida),
             busca.Dias,
-            vooGoogle ? "Incluído" : TarifaTrecho.Formatar(viagem.Ida.Reais, viagem.Ida.Milhas),
-            vooGoogle ? "Incluído" : TarifaTrecho.Formatar(viagem.Volta.Reais, viagem.Volta.Milhas),
-            TarifaTrecho.Formatar(viagem.TotalReais, viagem.TotalMilhas),
+            vooGoogle ? "Incluído" : viagem.Azul ? FormatarPontos(viagem.Ida.Milhas) :
+                TarifaTrecho.Formatar(viagem.Ida.Reais, viagem.Ida.Milhas),
+            vooGoogle ? "Incluído" : viagem.Azul ? FormatarPontos(viagem.Volta.Milhas) :
+                TarifaTrecho.Formatar(viagem.Volta.Reais, viagem.Volta.Milhas),
+            viagem.Azul ? FormatarPontos(viagem.TotalMilhas) : TarifaTrecho.Formatar(viagem.TotalReais, viagem.TotalMilhas),
             vooGoogle ? (busca.Adultos == 1 ? "Google Voos" : "Google · " + busca.Adultos + " adultos") :
-                (viagem.Estimada ? "Estimativa" : "Na LATAM"), TextoBagagem(viagem.BagagemGoogle) };
+                viagem.Azul ? "Estimativa · Azul" : (viagem.Estimada ? "Estimativa" : "Na LATAM"),
+            TextoBagagem(viagem.BagagemGoogle) };
         int linha = tabela.Rows.Add(valores);
         tabela.Rows[linha].Tag = viagem;
         if (tabela.CurrentRow == tabela.Rows[linha]) AtualizarBotaoCotacao();
         var linhaNova = tabela.Rows[linha];
         AtualizarCelulaBagagem(linhaNova, viagem.BagagemGoogle);
         if (vooGoogle) AtualizarVoltaGoogle(linhaNova, viagem);
-        else linhaNova.Cells["Preço total"].ToolTipText = "Valores da LATAM por pessoa.";
+        else linhaNova.Cells["Preço total"].ToolTipText = viagem.Azul ?
+            "Soma das ofertas de ida e volta consultadas separadamente. Confira taxas e condições na Azul." +
+                DicaDescontoAzul(viagem.Ida.MilhasSemDesconto + viagem.Volta.MilhasSemDesconto, viagem.TotalMilhas) :
+            "Valores da LATAM por pessoa.";
+        if (viagem.Azul)
+        {
+            linhaNova.Cells["Preço ida"].ToolTipText = DicaDescontoAzul(viagem.Ida.MilhasSemDesconto, viagem.Ida.Milhas).Trim();
+            linhaNova.Cells["Preço volta"].ToolTipText = DicaDescontoAzul(viagem.Volta.MilhasSemDesconto, viagem.Volta.Milhas).Trim();
+        }
+    }
+
+    // "Desconto ao titular" da Azul: a tabela usa o valor com desconto e mostra o cheio na dica.
+    private static string DicaDescontoAzul(long cheio, long comDesconto)
+    {
+        return cheio <= comDesconto ? "" : " Preço cheio: " + FormatarPontos(cheio) +
+            ". O desconto vale quando o titular da conta Azul Fidelidade está entre os viajantes.";
     }
 
     private Task<ResumoBagagemGoogle> BuscarBagagem(ViagemCotada viagem, CancellationToken cancelar)
@@ -1134,8 +1303,12 @@ internal sealed class TelaFlexivel : Form
         var viagem = linha == null ? null : linha.Tag as ViagemCotada;
         bool google = viagem != null && viagem.TotalGoogle.HasValue;
         bool abrirPesquisaGoogle = viagem == null && googleParaAbrir != null;
-        abrir.Enabled = viagem != null || abrirPesquisaGoogle;
-        abrir.Text = google || abrirPesquisaGoogle ? "Ver no Google Voos" : "Ver datas na LATAM";
+        bool abrirPesquisaAzul = viagem == null && azulParaAbrir != null;
+        // Antes da primeira busca, o rótulo acompanha a tarifa escolhida.
+        bool azul = viagem != null ? viagem.Azul :
+            abrirPesquisaAzul || (!abrirPesquisaGoogle && modo.SelectedIndex == ModalidadeAzul);
+        abrir.Enabled = viagem != null || abrirPesquisaGoogle || abrirPesquisaAzul;
+        abrir.Text = azul ? "Ver na Azul" : google || abrirPesquisaGoogle ? "Ver no Google Voos" : "Ver datas na LATAM";
         detalharVolta.Visible = PodeConsultarVolta(viagem);
         detalharVolta.Enabled = detalharVolta.Visible && operacao == null;
         limiteResultados.Enabled = inverter.Enabled = operacao == null;
@@ -1191,8 +1364,10 @@ internal sealed class TelaFlexivel : Form
     private void AbrirSelecionada()
     {
         var viagem = tabela.CurrentRow == null ? null : tabela.CurrentRow.Tag as ViagemCotada;
-        if (viagem == null && googleParaAbrir == null) return;
-        string endereco = viagem == null ? ConsultaGoogle.Endereco(googleParaAbrir) :
+        if (viagem == null && googleParaAbrir == null && azulParaAbrir == null) return;
+        string endereco = viagem == null
+            ? (azulParaAbrir != null ? ConsultaAzul.Endereco(azulParaAbrir) : ConsultaGoogle.Endereco(googleParaAbrir))
+            : viagem.Azul ? ConsultaAzul.Endereco(viagem.Pesquisa) :
             viagem.TotalGoogle.HasValue ?
                 ConsultaGoogle.Endereco(viagem.Pesquisa, viagem.IdaGoogle != null && viagem.IdaGoogle.PodeDetalhar ? viagem.IdaGoogle : null,
                     viagem.VoltaGoogle != null && viagem.VoltaGoogle.PodeDetalhar ? viagem.VoltaGoogle : null) :

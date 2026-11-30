@@ -1,10 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Passagens · LATAM",
-  "description": "Pesquisa voos na LATAM e mostra as tarifas em reais ou milhas na sua sessão do navegador.",
-  "version": "0.1.0",
+  "name": "Passagens",
+  "description": "Pesquisa voos na LATAM e consulta pontos da Azul para o aplicativo Passagens, na sua sessão do navegador.",
+  "version": "0.2.0",
   "permissions": ["scripting"],
-  "host_permissions": ["https://www.latamairlines.com/*"],
-  "background": {"service_worker": "abrir.js"},
+  "host_permissions": [
+    "https://www.latamairlines.com/*",
+    "https://www.voeazul.com.br/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {"service_worker": "abrir.js", "type": "module"},
   "action": {"default_title": "Abrir Passagens"}
 }
